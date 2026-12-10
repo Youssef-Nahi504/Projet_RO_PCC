@@ -1,18 +1,3 @@
-"""
-Projet 17 (ENSAM Casablanca - Filière GEM)
-Question 1 : Modélisation du graphe, connexité et Dijkstra dépendant du temps
-
-Génère :
-  - Figures finales (PNG 300 DPI + PDF vectoriel) dans figures_finales/ :
-      * fig01_graphe_initial.{png,pdf}   (sobre, sans temps sur les arcs)
-      * fig02_chemin_optimal_q1.{png,pdf} (chemin optimal, temps d'arc + cumulés)
-  - Version haute résolution pour les annexes (PNG 450 DPI + PDF) dans rapport/ :
-      * annexe_graphe_detaille.{png,pdf} (les 3 temps par liaison sans chevauchement)
-  - Résultats complémentaires dans resultats/ :
-      * graphe_initial.png, graphe_initial_detaille.png, graphe_chemin_optimal_q1.png
-      * tableau_resultats_q1.csv
-"""
-
 from collections import deque
 import heapq
 from pathlib import Path
@@ -31,9 +16,8 @@ plt.rcParams.update({
     "legend.fontsize": 9.5,
 })
 
-# ---------------------------------------------------------------------------
-# 1. Données officielles du Projet 17 (pages 57-59) — Aucune modification
-# ---------------------------------------------------------------------------
+
+# jeu données 
 LIAISONS_OFFICIELLES = [
     ("N01", "N05", 7.1, 9.1, 11.0), ("N01", "N28", 5.5, 6.0, 8.3),
     ("N02", "N10", 7.4, 8.7, 12.0), ("N02", "N16", 3.8, 5.0, 6.6),
