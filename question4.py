@@ -1,92 +1,30 @@
-"""
-Projet 17 (ENSAM Casablanca - Filière GEM)
-Question 4 : Recherche de l'heure de départ optimale entre 06h00 et 10h00
-
-Génère :
-  - Figure finale (PNG 300 DPI + PDF vectoriel) dans figures_finales/ :
-      * fig06_depart_arrivee_q4.{png,pdf}
-  - Résultats complémentaires dans resultats/ :
-      * graphique_depart_arrivee_q4.png
-      * tableau_depart_arrivee_q4.csv
-"""
-
 import heapq
 from pathlib import Path
 import networkx as nx
-import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 
+from informationGeneral import (
+    T_06H,
+    T_10H,
+    T_16H,
+    configurer_style_matplotlib,
+    construire_graphes,
+    dossiers_sortie,
+    formater_heure,
+    sauvegarder_figure,
+    temps_parcours_arc,
+)
 
-plt.rcParams.update({
-    "font.family": "DejaVu Sans",
-    "font.size": 10,
-    "axes.titlesize": 12.5,
-    "axes.labelsize": 10.5,
-    "legend.fontsize": 9.0,
-})
 
-LIAISONS_OFFICIELLES = [
-    ("N01", "N05", 7.1, 9.1, 11.0), ("N01", "N28", 5.5, 6.0, 8.3),
-    ("N02", "N10", 7.4, 8.7, 12.0), ("N02", "N16", 3.8, 5.0, 6.6),
-    ("N02", "N18", 6.6, 7.9, 10.0), ("N02", "N25", 5.4, 6.5, 8.0),
-    ("N02", "N26", 6.0, 7.6, 10.2), ("N03", "N11", 4.9, 6.5, 8.3),
-    ("N03", "N29", 4.0, 5.0, 6.8),  ("N04", "N06", 6.7, 8.6, 11.7),
-    ("N04", "N08", 2.2, 2.4, 3.1),  ("N04", "N15", 3.8, 4.9, 6.9),
-    ("N04", "N20", 5.9, 8.2, 10.2), ("N05", "N06", 6.2, 7.4, 9.9),
-    ("N05", "N12", 3.1, 3.9, 5.0),  ("N05", "N20", 8.3, 10.7, 14.0),
-    ("N05", "N29", 6.9, 9.4, 11.6), ("N06", "N08", 8.3, 10.8, 13.7),
-    ("N06", "N12", 4.9, 6.2, 8.3),  ("N06", "N20", 4.3, 5.1, 6.6),
-    ("N07", "N19", 7.3, 9.3, 11.5), ("N07", "N27", 6.1, 8.0, 9.7),
-    ("N08", "N15", 3.1, 3.9, 4.8),  ("N08", "N20", 6.7, 9.6, 12.0),
-    ("N09", "N17", 7.7, 8.8, 10.6), ("N09", "N22", 2.1, 2.7, 3.5),
-    ("N09", "N25", 6.4, 8.2, 9.4),  ("N09", "N30", 2.0, 2.7, 3.5),
-    ("N10", "N16", 4.0, 5.0, 6.2),  ("N10", "N26", 3.0, 3.9, 5.2),
-    ("N11", "N29", 3.2, 3.8, 5.2),  ("N12", "N13", 8.4, 9.9, 13.8),
-    ("N12", "N20", 7.8, 9.6, 12.5), ("N13", "N14", 7.1, 8.5, 11.0),
-    ("N13", "N23", 2.0, 2.7, 3.5),  ("N13", "N27", 4.8, 6.0, 7.9),
-    ("N14", "N17", 4.0, 5.4, 6.9),  ("N14", "N18", 7.7, 8.4, 11.0),
-    ("N14", "N23", 7.6, 9.0, 11.8), ("N14", "N24", 5.0, 6.8, 8.1),
-    ("N16", "N25", 6.0, 8.0, 10.3), ("N16", "N26", 3.0, 3.6, 4.7),
-    ("N17", "N18", 3.0, 4.0, 4.8),  ("N17", "N24", 6.7, 9.6, 11.3),
-    ("N17", "N25", 7.3, 9.4, 11.0), ("N18", "N25", 5.1, 6.1, 8.1),
-    ("N19", "N21", 2.0, 2.7, 3.4),  ("N22", "N25", 4.1, 5.4, 6.9),
-    ("N22", "N30", 2.0, 2.7, 3.2),  ("N23", "N27", 4.9, 6.6, 7.7),
-    ("N25", "N26", 6.4, 7.4, 10.5), ("N25", "N30", 5.0, 6.0, 8.5),
-]
+configurer_style_matplotlib(legend_fontsize=9.0)
 
-T_06H = 360.0
 T_07H30 = 7 * 60 + 30.0
 T_08H30 = 8 * 60 + 30.0
-T_10H = 600.0
-T_16H = 960.0
 
 
-def dossiers_sortie() -> dict[str, Path]:
-    racine = Path(__file__).resolve().parent.parent
-    chemins = {
-        "graphes": racine / "resultats" / "graphes",
-        "tableaux": racine / "resultats" / "tableaux",
-        "finales": racine / "figures_finales",
-    }
-    for p in chemins.values():
-        p.mkdir(parents=True, exist_ok=True)
-    return chemins
-
-
-def sauvegarder_figure(fig, base_path: Path, dpi: int = 300):
-    fig.savefig(base_path.with_suffix(".png"), dpi=dpi, bbox_inches="tight")
-    fig.savefig(base_path.with_suffix(".pdf"), bbox_inches="tight")
-
-
-def formater_heure(t_min: float) -> str:
-    total_sec = int(round(t_min * 60))
-    hh = total_sec // 3600
-    mm = (total_sec % 3600) // 60
-    ss = total_sec % 60
-    return f"{hh:02d}h{mm:02d}m{ss:02d}s"
-
-
+# Formateur matplotlib pour afficher les graduations des axes X et Y en format HHhMM
+# (ex: 480 min affiché comme "08h00") sur le graphique de la question 4.
 def fmt_axe_heure(x, _pos) -> str:
     hh = int(x // 60)
     mm = int(round(x % 60))
@@ -96,24 +34,9 @@ def fmt_axe_heure(x, _pos) -> str:
     return f"{hh:02d}h{mm:02d}"
 
 
-def construire_digraphe() -> nx.DiGraph:
-    Gp = nx.DiGraph()
-    for u, v, t1, t2, t3 in LIAISONS_OFFICIELLES:
-        taus = (t1, t2, t3)
-        Gp.add_edge(u, v, taus=taus)
-        Gp.add_edge(v, u, taus=taus)
-    return Gp
-
-
-def temps_parcours_arc(t_entree: float, taus: tuple[float, float, float]) -> float:
-    t1, t2, t3 = taus
-    if t_entree < T_10H:
-        return t1
-    elif t_entree < T_16H:
-        return t2
-    return t3
-
-
+# Fonction inverse d'un arc : si on veut arriver à destination au plus tard à l'heure
+# beta, elle retourne l'heure de départ la plus tardive possible sur cet arc en tenant
+# compte des changements de créneau (06h, 10h, 16h). Sert à la recherche arrière.
 def f_arc_inv(beta: float, taus: tuple[float, float, float], eps: float = 1e-6) -> float:
     t1, t2, t3 = taus
     if beta >= T_16H + t3:
@@ -129,6 +52,8 @@ def f_arc_inv(beta: float, taus: tuple[float, float, float], eps: float = 1e-6) 
     return float("-inf")
 
 
+# TD-Dijkstra classique (en avant) : à partir d'une heure de départ t_depart à la source,
+# calcule l'heure d'arrivée la plus tôt à la cible et renvoie aussi le chemin optimal.
 def td_dijkstra(Gp: nx.DiGraph, source: str, cible: str, t_depart: float):
     arrivee = {v: float("inf") for v in Gp.nodes()}
     pred = {v: None for v in Gp.nodes()}
@@ -160,6 +85,9 @@ def td_dijkstra(Gp: nx.DiGraph, source: str, cible: str, t_depart: float):
     return arrivee[cible], chemin
 
 
+# Recherche arrière (Dijkstra inversé depuis N30) : on part de l'échéance imposée
+# (08h30) et on remonte les arcs avec f_arc_inv pour trouver directement l'heure
+# de départ la plus tardive possible à N01 ainsi que le chemin correspondant.
 def recherche_arriere(Gp: nx.DiGraph, source: str, cible: str, echeance: float):
     u = {v: float("-inf") for v in Gp.nodes()}
     succ = {v: None for v in Gp.nodes()}
@@ -191,6 +119,9 @@ def recherche_arriere(Gp: nx.DiGraph, source: str, cible: str, echeance: float):
     return u[source], chemin
 
 
+# Deuxième méthode pour vérifier le résultat : recherche par dichotomie entre t_min
+# et l'échéance en appelant td_dijkstra à chaque étape, pour approcher l'heure de
+# départ maximale permettant encore d'arriver avant 08h30 (à tol minutes près).
 def dichotomie_depart_au_plus_tard(Gp: nx.DiGraph, source: str, cible: str,
                                   t_min: float, echeance: float, tol: float = 1e-5) -> float:
     lo, hi = t_min, echeance
@@ -206,11 +137,11 @@ def dichotomie_depart_au_plus_tard(Gp: nx.DiGraph, source: str, cible: str,
     return lo
 
 
-# ---------------------------------------------------------------------------
-# Figure 06 : Courbe départ -> arrivée, seuil 08h30, borne continue & grille
-# ---------------------------------------------------------------------------
-def tracer_fig06_q4(df: pd.DataFrame, Gp: nx.DiGraph, t0_star: float,
-                    dernier_grille: pd.Series, chemins_sortie: list[Path]):
+# Génère la figure 06 : trace la courbe continue heure d'arrivée = g(heure de départ),
+# la ligne d'échéance 08h30, la zone admissible en vert, les points testés toutes les
+# 15 min, le dernier départ valide de la grille (07h45) et le compromis recommandé (07h30).
+def tracer_fig06_q4(lignes: list[dict], Gp: nx.DiGraph, t0_star: float,
+                    dernier_grille: dict, chemins_sortie: list[Path]):
     t_grid = [T_06H + i for i in range(0, 241)]
     g_grid = [td_dijkstra(Gp, "N01", "N30", t)[0] for t in t_grid]
 
@@ -219,39 +150,31 @@ def tracer_fig06_q4(df: pd.DataFrame, Gp: nx.DiGraph, t0_star: float,
 
     fig, ax = plt.subplots(figsize=(10.5, 6.2))
 
-    # Zone admissible
     ax.axvspan(T_06H, t0_star, color="#e8f5e9", alpha=0.65,
                label=f"Plage continue admissible [06h00, {formater_heure(t0_star)[:5]}]")
 
-    # Courbe continue g(t0)
     ax.plot(t_grid, g_grid, color="#1565c0", lw=2.4, label="Heure d'arrivée optimale g(t₀)")
 
-    # Contrainte 08h30
     ax.axhline(T_08H30, color="#c62828", ls="--", lw=2.0, label="Échéance maximale : 08h30")
 
-    # Seuil théorique continu t0*
     ax.axvline(t0_star, color="#37474f", ls=":", lw=1.8,
                label=f"Seuil théorique continu : {formater_heure(t0_star)}")
 
-    # Points de la grille 15 min (admissibles vs tardifs)
-    adm = df[df["Respecte_08h30"]]
-    ref = df[~df["Respecte_08h30"]]
-    ax.scatter(adm["Depart_min"], adm["Arrivee_min"], color="#2e7d32", s=44, zorder=5,
+    adm = [r for r in lignes if r["Respecte_08h30"]]
+    ref = [r for r in lignes if not r["Respecte_08h30"]]
+    ax.scatter([r["Depart_min"] for r in adm], [r["Arrivee_min"] for r in adm], color="#2e7d32", s=44, zorder=5,
                label="Départs admissibles (grille 15 min)")
-    ax.scatter(ref["Depart_min"], ref["Arrivee_min"], color="#c62828", marker="x", s=46, zorder=5,
+    ax.scatter([r["Depart_min"] for r in ref], [r["Arrivee_min"] for r in ref], color="#c62828", marker="x", s=46, zorder=5,
                label="Départs hors délai (> 08h30)")
 
-    # Mise en avant du dernier départ de la grille (07h45)
     t_last = float(dernier_grille["Depart_min"])
     a_last = float(dernier_grille["Arrivee_min"])
     ax.scatter([t_last], [a_last], color="#f9a825", edgecolor="#212121", s=110, marker="D", zorder=7,
                label=f"Dernier départ grille 15 min : {dernier_grille['Depart']} (marge {dernier_grille['Marge_avant_08h30_min']:.1f} min)")
 
-    # Mise en avant du compromis recommandé (07h30)
     ax.scatter([T_07H30], [arr_0730], color="#1b5e20", edgecolor="white", s=130, marker="*", zorder=8,
                label=f"Compromis recommandé : 07h30 (arrivée {formater_heure(arr_0730)[:5]}, marge {marge_0730:.1f} min)")
 
-    # Annotations ciblées sans chevauchement
     ax.annotate(
         f"Seuil théorique\n{formater_heure(t0_star)} → 08h30",
         xy=(t0_star, T_08H30), xytext=(t0_star + 22, T_08H30 - 30),
@@ -292,24 +215,24 @@ def tracer_fig06_q4(df: pd.DataFrame, Gp: nx.DiGraph, t0_star: float,
     plt.tight_layout()
 
     for p in chemins_sortie:
-        if p.suffix == ".png":
-            fig.savefig(p, dpi=300, bbox_inches="tight")
-        else:
-            sauvegarder_figure(fig, p)
+        sauvegarder_figure(fig, p)
     plt.close()
 
 
-def executer_tests_q4(df: pd.DataFrame, t0_dicho: float, t0_back: float):
-    assert len(df) == 17
-    assert df["Arrivee_min"].is_monotonic_increasing
+# Tests de validation de Q4 : vérifie qu'on a bien les 17 créneaux (06h00 à 10h00 par pas
+# de 15 min), que l'heure d'arrivée ne décroît jamais (FIFO), que la dichotomie et la
+# recherche arrière donnent le même seuil, et que le drapeau Respecte_08h30 est cohérent.
+def executer_tests_q4(lignes: list[dict], t0_dicho: float, t0_back: float):
+    assert len(lignes) == 17
+    assert all(lignes[i]["Arrivee_min"] <= lignes[i + 1]["Arrivee_min"] for i in range(len(lignes) - 1))
     assert abs(t0_dicho - t0_back) < 1e-3, "Dichotomie et recherche arrière doivent coïncider"
-    for _, r in df.iterrows():
+    for r in lignes:
         assert (r["Arrivee_min"] <= T_08H30 + 1e-9) == bool(r["Respecte_08h30"])
 
 
 if __name__ == "__main__":
     dirs = dossiers_sortie()
-    Gp = construire_digraphe()
+    _, Gp = construire_graphes()
 
     lignes = []
     for k in range(17):
@@ -326,21 +249,23 @@ if __name__ == "__main__":
             "Itineraire": " -> ".join(chemin),
         })
 
-    df_q4 = pd.DataFrame(lignes)
     t0_dicho = dichotomie_depart_au_plus_tard(Gp, "N01", "N30", T_06H, T_08H30)
     t0_back, _ = recherche_arriere(Gp, "N01", "N30", T_08H30)
-    executer_tests_q4(df_q4, t0_dicho, t0_back)
+    executer_tests_q4(lignes, t0_dicho, t0_back)
 
-    df_q4.to_csv(dirs["tableaux"] / "tableau_depart_arrivee_q4.csv", index=False, encoding="utf-8-sig")
-    dernier_grille = df_q4[df_q4["Respecte_08h30"]].iloc[-1]
+    dernier_grille = [r for r in lignes if r["Respecte_08h30"]][-1]
 
     print("=== QUESTION 4 : DÉPARTS ENTRE 06h00 ET 10h00 (ÉCHÉANCE 08h30) ===")
-    print(df_q4[["Depart", "Arrivee", "Duree_min", "Marge_avant_08h30_min", "Respecte_08h30"]].to_string(index=False))
+    print(f"{'Depart':<8} {'Arrivee':<11} {'Duree':>8} {'Marge':>8} {'OK 08h30':>9}")
+    for r in lignes:
+        print(
+            f"{r['Depart']:<8} {r['Arrivee']:<11} {r['Duree_min']:>8.1f} "
+            f"{r['Marge_avant_08h30_min']:>8.1f} {str(r['Respecte_08h30']):>9}"
+        )
     print(f"\nSeuil théorique continu (dichotomie / arrière) : {formater_heure(t0_back)}")
     print(f"Dernier départ admissible (grille 15 min)      : {dernier_grille['Depart']} -> {dernier_grille['Arrivee']}")
 
-    tracer_fig06_q4(df_q4, Gp, t0_back, dernier_grille, [
+    tracer_fig06_q4(lignes, Gp, t0_back, dernier_grille, [
         dirs["finales"] / "fig06_depart_arrivee_q4",
-        dirs["graphes"] / "graphique_depart_arrivee_q4.png",
     ])
-    print("Figure fig06_depart_arrivee_q4.{png,pdf} générée avec succès.")
+    print("Figure fig06_depart_arrivee_q4.pdf générée avec succès.")
