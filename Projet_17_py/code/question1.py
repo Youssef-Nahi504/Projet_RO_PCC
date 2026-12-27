@@ -5,7 +5,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-from informationGeneral import (
+from Projet_17_py.code.donnees_communes import (
     LIAISONS_OFFICIELLES,
     POS_RESEAU,
     T_06H,
@@ -34,8 +34,7 @@ OFFSETS_CUMUL_Q1 = {
 }
 
 
-# Parcours en largeur (BFS) à partir de N01 pour vérifier que tout le réseau est
-# connexe (on doit pouvoir atteindre les 30 sommets). Retourne (True/False, ordre de visite).
+# Parcourt le réseau en largeur pour vérifier qu'il est connexe.
 def verifier_connexite_bfs(G: nx.Graph, depart: str = "N01") -> tuple[bool, list[str]]:
     visites = {depart}
     ordre = [depart]
@@ -50,9 +49,8 @@ def verifier_connexite_bfs(G: nx.Graph, depart: str = "N01") -> tuple[bool, list
     return len(visites) == G.number_of_nodes(), ordre
 
 
-# Algorithme de Dijkstra dépendant du temps (TD-Dijkstra) : le poids d'un arc
-# change selon l'heure d'arrivée au sommet u. Retourne l'heure d'arrivée finale,
-# la liste des nœuds du chemin optimal et le détail étape par étape pour le tableau.
+# Cherche le chemin qui arrive le plus tôt quand les durées dépendent de l'heure.
+# Elle renvoie aussi le détail de chaque étape du trajet.
 def dijkstra_dependant_temps(Gp: nx.DiGraph, source: str, cible: str, t_depart: float):
     arrivee = {v: float("inf") for v in Gp.nodes()}
     pred = {v: None for v in Gp.nodes()}
@@ -106,9 +104,7 @@ def dijkstra_dependant_temps(Gp: nx.DiGraph, source: str, cible: str, t_depart: 
     return arrivee[cible], chemin, etapes
 
 
-# Dessine les 30 sommets du réseau sur l'axe matplotlib :
-# N01 en vert (départ), N30 en rouge (arrivée), les sommets du chemin choisi
-# mis en couleur et les autres en gris clair pour garder la figure lisible.
+# Dessine les sommets en mettant en couleur le départ, l'arrivée et le chemin choisi.
 def dessiner_noeuds_sobres(G: nx.Graph, ax, chemin: list[str] | None = None,
                            couleur_chemin: str = "#c62828", fond_chemin: str = "#ffebee",
                            node_size: int = 560, font_size: float = 8.5):
@@ -132,8 +128,7 @@ def dessiner_noeuds_sobres(G: nx.Graph, ax, chemin: list[str] | None = None,
                 ha="center", va="center", zorder=6)
 
 
-# Génère la figure 01 : vue globale et sobre du réseau initial (30 sommets et
-# 52 arêtes, sans afficher les temps sur les liens) et l'enregistre aux chemins donnés.
+# Trace et enregistre la vue générale du réseau routier.
 def tracer_fig01_graphe_initial(G: nx.Graph, chemins_sortie: list[Path]):
     fig, ax = plt.subplots(figsize=(11.5, 7.2))
 
@@ -169,8 +164,7 @@ def tracer_fig01_graphe_initial(G: nx.Graph, chemins_sortie: list[Path]):
     plt.close()
 
 
-# Génère la figure 02 : met en rouge le chemin optimal trouvé par TD-Dijkstra à 06h00,
-# affiche la durée de chaque arc emprunté et ajoute un badge jaune avec le temps cumulé (Σ).
+# Trace le chemin optimal de la question 1 avec les durées et les temps cumulés.
 def tracer_fig02_chemin_q1(G: nx.Graph, chemin: list[str], etapes: list[dict],
                            arr_min: float, chemins_sortie: list[Path]):
     aretes_opt = {norm_arete(a, b) for a, b in zip(chemin[:-1], chemin[1:])}
@@ -243,8 +237,7 @@ def tracer_fig02_chemin_q1(G: nx.Graph, chemin: list[str], etapes: list[dict],
     plt.close()
 
 
-# Série de vérifications automatiques (assert) pour être sûr que Q1 est correct :
-# taille du graphe (30/52/104), connexité, règle FIFO (t1 <= t2 <= t3), extrémités et somme des durées.
+# Vérifie que le graphe et le chemin trouvé pour la question 1 sont cohérents.
 def executer_tests_q1(G: nx.Graph, Gp: nx.DiGraph, chemin: list[str], etapes: list[dict], arr_min: float):
     assert G.number_of_nodes() == 30 and G.number_of_edges() == 52 and Gp.number_of_edges() == 104
     assert nx.is_connected(G)

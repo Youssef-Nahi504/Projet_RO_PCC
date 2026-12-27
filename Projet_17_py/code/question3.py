@@ -4,7 +4,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-from informationGeneral import (
+from Projet_17_py.code.donnees_communes import (
     POS_RESEAU,
     T_06H,
     T_10H,
@@ -26,9 +26,7 @@ configurer_style_matplotlib(legend_fontsize=9.2)
 AXES_FERMES_10H_16H = {("N05", "N12"), ("N14", "N17")}
 
 
-# TD-Dijkstra adapté au scénario de chantier : si on arrive sur un sommet u entre
-# 10h00 et 16h00, l'algorithme ignore les arcs listés dans axes_fermes.
-# Retourne l'heure d'arrivée et le chemin trouvé (liste vide si inaccessible).
+# Cherche le meilleur chemin en évitant les axes fermés entre 10h et 16h.
 def td_dijkstra_chantier(
     Gp: nx.DiGraph, source: str, cible: str, t_depart: float,
     axes_fermes: set[tuple[str, str]] | None = None,
@@ -68,9 +66,7 @@ def td_dijkstra_chantier(
     return arrivee[cible], chemin
 
 
-# Génère la figure 05 : affiche le réseau complet avec les deux axes fermés (badge "FERMÉ"),
-# l'ancien chemin nominal en bleu pointillé, le nouvel itinéraire dévié en orange plein
-# (avec ses durées 10h-16h) et le retard dans le titre.
+# Trace les axes fermés, l'ancien itinéraire et le nouvel itinéraire dévié.
 def tracer_fig05_fermetures_q3(
     G: nx.Graph,
     chemin_nom: list[str],
@@ -229,32 +225,7 @@ def tracer_fig05_fermetures_q3(
         sauvegarder_figure(fig, p)
     plt.close()
 
-
-# Convertit le tableau de comparaison Q3 en code LaTeX (\begin{table}...) et l'écrit
-# dans fichier_tex pour pouvoir l'intégrer directement dans mon rapport.
-def generer_latex_tableau_q3(lignes_q3: list[dict], fichier_tex: Path):
-    lignes_tex = [
-        "\\begin{table}[htbp]",
-        "\\centering",
-        "\\caption{Comparaison des itinéraires avant et après fermeture de N05--N12 et N14--N17 (10h00--16h00)}",
-        "\\label{tab:q3_chantier}",
-        "\\begin{tabular}{lcccc}",
-        "\\hline",
-        "\\textbf{Départ} & \\textbf{Durée initiale} & \\textbf{Durée chantier} & \\textbf{Arrivée chantier} & \\textbf{Retard} \\\\",
-        "\\hline",
-    ]
-    for r in lignes_q3:
-        var_str = f"+{r['Variation_duree_min']:.1f} min" if r["Variation_duree_min"] > 0 else "0,0 min"
-        lignes_tex.append(
-            f"{r['Scenario_depart']} & {r['Duree_initiale_min']:.1f} min & "
-            f"{r['Duree_chantier_min']:.1f} min & {r['Arrivee_chantier']} & {var_str} \\\\"
-        )
-    lignes_tex.extend(["\\hline", "\\end{tabular}", "\\end{table}"])
-    fichier_tex.write_text("\n".join(lignes_tex), encoding="utf-8")
-
-
-# Tests de cohérence pour Q3 : vérifie que même en supprimant les 2 axes fermés,
-# le réseau reste connexe et qu'un chemin valide relie toujours N01 à N30.
+# Vérifie qu'un chemin relie toujours l'usine au chantier malgré les fermetures.
 def executer_tests_q3(G: nx.Graph, axes_fermes: set[tuple[str, str]], chemin_ch: list[str], arr_ch: float):
     assert G.number_of_nodes() == 30 and G.number_of_edges() == 52
     assert len(axes_fermes) == 2
@@ -265,7 +236,7 @@ def executer_tests_q3(G: nx.Graph, axes_fermes: set[tuple[str, str]], chemin_ch:
 
 
 if __name__ == "__main__":
-    dirs = dossiers_sortie(inclure_rapport=True)
+    dirs = dossiers_sortie()
     G, Gp = construire_graphes()
 
     departs = [
@@ -294,7 +265,6 @@ if __name__ == "__main__":
             res_10h = {"p_nom": p_nom, "arr_nom": arr_nom, "p_ch": p_ch, "arr_ch": arr_ch}
 
     executer_tests_q3(G, AXES_FERMES_10H_16H, res_10h["p_ch"], res_10h["arr_ch"])
-    generer_latex_tableau_q3(lignes, dirs["rapport"] / "tableau_q3.tex")
 
     print("=== QUESTION 3 : SCÉNARIO DE FERMETURE DE DEUX AXES EN 10h-16h ===")
     print(f"{'Scenario':<30} {'Init (min)':>10} {'Chantier':>10} {'Arrivee':<11} {'Retard':>8}")
@@ -308,4 +278,4 @@ if __name__ == "__main__":
         G, res_10h["p_nom"], res_10h["arr_nom"], res_10h["p_ch"], res_10h["arr_ch"],
         AXES_FERMES_10H_16H, [dirs["finales"] / "fig05_fermetures_q3"]
     )
-    print("Figure fig05_fermetures_q3.pdf et tableau LaTeX générés avec succès.")
+    print("Figure fig05_fermetures_q3.pdf générée avec succès.")

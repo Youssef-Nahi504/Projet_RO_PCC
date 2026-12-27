@@ -4,7 +4,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-from informationGeneral import (
+from Projet_17_py.code.donnees_communes import (
     POS_RESEAU,
     T_06H,
     T_10H,
@@ -22,8 +22,7 @@ from informationGeneral import (
 configurer_style_matplotlib(legend_fontsize=9.5)
 
 
-# Version simple de TD-Dijkstra (dépendante du temps) pour retrouver le résultat
-# de référence de Q1 (heure d'arrivée et chemin optimal au départ de t_depart).
+# Recalcule le chemin de la question 1 pour servir de référence à la comparaison.
 def dijkstra_dependant_temps(Gp: nx.DiGraph, source: str, cible: str, t_depart: float):
     arrivee = {v: float("inf") for v in Gp.nodes()}
     pred = {v: None for v in Gp.nodes()}
@@ -55,8 +54,7 @@ def dijkstra_dependant_temps(Gp: nx.DiGraph, source: str, cible: str, t_depart: 
     return arrivee[cible], chemin
 
 
-# Dijkstra classique (statique) qui utilise uniquement poids_fixe (les temps du
-# créneau 10h-16h) sans tenir compte de l'heure d'entrée sur chaque arête.
+# Cherche le plus court chemin avec des durées fixes, celles du créneau de 10h à 16h.
 def dijkstra_statique(G: nx.Graph, source: str, cible: str):
     dist = {v: float("inf") for v in G.nodes()}
     pred = {v: None for v in G.nodes()}
@@ -88,9 +86,7 @@ def dijkstra_statique(G: nx.Graph, source: str, cible: str):
     return dist[cible], chemin
 
 
-# Génère la figure 03 : affiche tous les sommets et relations du réseau en mettant
-# en bleu le chemin optimal statique (poids fixes 10h-16h), avec la durée de chaque
-# arc emprunté et l'écart total par rapport à Q1 dans le titre.
+# Trace le chemin statique et son écart de durée avec la question 1.
 def tracer_fig03_chemin_statique(G: nx.Graph, chemin_stat: list[str], dur_stat: float,
                                  dur_td: float, chemins_sortie: list[Path]):
     aretes_stat = {norm_arete(a, b) for a, b in zip(chemin_stat[:-1], chemin_stat[1:])}
@@ -166,8 +162,7 @@ def tracer_fig03_chemin_statique(G: nx.Graph, chemin_stat: list[str], dur_stat: 
     plt.close()
 
 
-# Vérifie mes résultats de Q2 : je compare ma durée statique avec celle calculée
-# par NetworkX et je vérifie que la somme des écarts par arc égale bien l'écart total.
+# Vérifie la durée statique avec NetworkX et la somme des écarts arc par arc.
 def executer_tests_q2(G: nx.Graph, dur_td: float, dur_stat: float,
                       chemin_stat: list[str], lignes_arcs: list[dict]):
     assert G.number_of_nodes() == 30 and G.number_of_edges() == 52

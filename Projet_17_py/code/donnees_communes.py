@@ -53,9 +53,8 @@ T_10H = 600.0
 T_16H = 960.0
 
 
-# 2. Style graphique et gestion des sorties
-# J'utilise cette fonction au début de chaque script pour garder le même style
-# de police et de taille sur toutes mes figures (seule la légende varie un peu).
+# Applique le même style de texte à toutes les figures.
+# Seule la taille de la légende peut changer d'un script à l'autre.
 def configurer_style_matplotlib(legend_fontsize: float = 9.5):
     plt.rcParams.update({
         "font.family": "DejaVu Sans",
@@ -66,28 +65,24 @@ def configurer_style_matplotlib(legend_fontsize: float = 9.5):
     })
 
 
-# Cette fonction prépare et crée automatiquement les dossiers où je sauvegarde
-# mes figures finales en PDF. J'ajoute rapport/ seulement si
-# inclure_rapport=True (utile pour le tableau LaTeX de Q3).
-def dossiers_sortie(inclure_rapport: bool = False) -> dict[str, Path]:
+# Crée le dossier des figures finales s'il n'existe pas et renvoie son chemin.
+def dossiers_sortie() -> dict[str, Path]:
     racine = Path(__file__).resolve().parent.parent
     chemins = {
         "finales": racine / "figures_finales",
     }
-    if inclure_rapport:
-        chemins["rapport"] = racine / "rapport"
     for p in chemins.values():
         p.mkdir(parents=True, exist_ok=True)
     return chemins
 
 
-# Sauvegarde une figure matplotlib uniquement au format PDF vectoriel pour le rapport.
+# Enregistre une figure au format PDF vectoriel.
 def sauvegarder_figure(fig, base_path: Path):
     fig.savefig(base_path.with_suffix(".pdf"), bbox_inches="tight")
 
 
-# Convertit un temps en minutes (ex: 360.5) en heure lisible HHhMMmSSs (ex: 06h00m30s)
-# pour l'affichage dans les tableaux, la console et les légendes des graphes.
+# Convertit un temps en minutes en une heure lisible.
+# Elle sert à l'affichage dans la console et sur les figures.
 def formater_heure(t_min: float) -> str:
     total_sec = int(round(t_min * 60))
     hh = total_sec // 3600
@@ -99,16 +94,14 @@ def formater_heure(t_min: float) -> str:
 
 # 3. Modélisation du graphe et fonctions de temps de parcours
 
-# Remet les deux sommets d'une arête dans l'ordre alphabétique (ex: ("N12", "N05")
-# devient ("N05", "N12")) pour pouvoir comparer facilement les routes dans les deux sens.
+# Range les deux sommets d'une arête dans l'ordre alphabétique.
+# Une même route se compare ainsi facilement dans les deux sens.
 def norm_arete(u: str, v: str) -> tuple[str, str]:
     return (u, v) if u < v else (v, u)
 
 
-# Construit les deux versions du réseau à partir de LIAISONS_OFFICIELLES :
-# - G : graphe non orienté (52 arêtes) pour le dessin et le Dijkstra statique
-# - Gp : graphe orienté symétrique (104 arcs) pour TD-Dijkstra
-# Je stocke les 3 temps (taus) et aussi poids_fixe=t2 (créneau 10h-16h pour Q2).
+# Construit le réseau en version non orientée et en version orientée.
+# Chaque liaison garde ses trois temps de parcours et son temps fixe.
 def construire_graphes() -> tuple[nx.Graph, nx.DiGraph]:
     G = nx.Graph()
     Gp = nx.DiGraph()
@@ -120,8 +113,7 @@ def construire_graphes() -> tuple[nx.Graph, nx.DiGraph]:
     return G, Gp
 
 
-# Retourne juste la durée (en min) pour traverser un arc selon l'heure d'entrée :
-# t1 avant 10h00, t2 entre 10h00 et 16h00, t3 à partir de 16h00.
+# Renvoie la durée d'un arc selon l'heure à laquelle on y entre.
 def temps_parcours_arc(t_entree: float, taus: tuple[float, float, float]) -> float:
     t1, t2, t3 = taus
     if t_entree < T_10H:
@@ -131,8 +123,8 @@ def temps_parcours_arc(t_entree: float, taus: tuple[float, float, float]) -> flo
     return t3
 
 
-# Même logique que temps_parcours_arc, mais retourne en plus le nom du créneau
-# horaire et vérifie que l'heure d'entrée n'est pas avant 06h00 (utilisé dans Q1).
+# Renvoie la durée d'un arc et le créneau horaire correspondant.
+# Elle refuse une heure d'entrée avant 06h00.
 def temps_parcours_arc_et_creneau(t_entree: float, taus: tuple[float, float, float]) -> tuple[float, str]:
     if t_entree < T_06H:
         raise ValueError(f"Heure d'entrée invalide ({t_entree} min < 06h00).")
@@ -146,9 +138,7 @@ def temps_parcours_arc_et_creneau(t_entree: float, taus: tuple[float, float, flo
 
 
 # 4. Utilitaires géométriques pour le tracé des arêtes
-
-# Calcule la distance la plus courte entre un point p (un autre sommet) et le
-# segment [a, b] (une arête). Sert à détecter si un trait passe sur un nœud.
+# Calcule la plus courte distance entre un point et un segment.
 def dist_point_segment(p, a, b) -> float:
     p, a, b = map(np.array, (p, a, b))
     ab = b - a
@@ -159,8 +149,8 @@ def dist_point_segment(p, a, b) -> float:
     return float(np.linalg.norm(p - (a + t * ab)))
 
 
-# Regarde si l'arête (u, v) passe trop près d'un troisième sommet (distance < seuil).
-# Si oui, je renvoie une courbure de 0.20 pour contourner le nœud, sinon 0.0 (droit).
+# Courbe une arête qui passerait trop près d'un autre sommet.
+# Sinon l'arête reste droite.
 def arete_courbee_si_proche(u: str, v: str, pos: dict, seuil: float = 0.055) -> float:
     a, b = pos[u], pos[v]
     for w, pw in pos.items():

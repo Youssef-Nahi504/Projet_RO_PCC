@@ -4,7 +4,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 
-from informationGeneral import (
+from Projet_17_py.code.donnees_communes import (
     T_06H,
     T_10H,
     T_16H,
@@ -23,8 +23,7 @@ T_07H30 = 7 * 60 + 30.0
 T_08H30 = 8 * 60 + 30.0
 
 
-# Formateur matplotlib pour afficher les graduations des axes X et Y en format HHhMM
-# (ex: 480 min affiché comme "08h00") sur le graphique de la question 4.
+# Affiche les graduations des axes du graphique sous forme d'heures.
 def fmt_axe_heure(x, _pos) -> str:
     hh = int(x // 60)
     mm = int(round(x % 60))
@@ -34,9 +33,7 @@ def fmt_axe_heure(x, _pos) -> str:
     return f"{hh:02d}h{mm:02d}"
 
 
-# Fonction inverse d'un arc : si on veut arriver à destination au plus tard à l'heure
-# beta, elle retourne l'heure de départ la plus tardive possible sur cet arc en tenant
-# compte des changements de créneau (06h, 10h, 16h). Sert à la recherche arrière.
+# Trouve le départ le plus tardif sur un arc pour respecter une heure d'arrivée donnée.
 def f_arc_inv(beta: float, taus: tuple[float, float, float], eps: float = 1e-6) -> float:
     t1, t2, t3 = taus
     if beta >= T_16H + t3:
@@ -52,8 +49,7 @@ def f_arc_inv(beta: float, taus: tuple[float, float, float], eps: float = 1e-6) 
     return float("-inf")
 
 
-# TD-Dijkstra classique (en avant) : à partir d'une heure de départ t_depart à la source,
-# calcule l'heure d'arrivée la plus tôt à la cible et renvoie aussi le chemin optimal.
+# Calcule l'arrivée la plus tôt et le chemin correspondant pour une heure de départ.
 def td_dijkstra(Gp: nx.DiGraph, source: str, cible: str, t_depart: float):
     arrivee = {v: float("inf") for v in Gp.nodes()}
     pred = {v: None for v in Gp.nodes()}
@@ -85,9 +81,7 @@ def td_dijkstra(Gp: nx.DiGraph, source: str, cible: str, t_depart: float):
     return arrivee[cible], chemin
 
 
-# Recherche arrière (Dijkstra inversé depuis N30) : on part de l'échéance imposée
-# (08h30) et on remonte les arcs avec f_arc_inv pour trouver directement l'heure
-# de départ la plus tardive possible à N01 ainsi que le chemin correspondant.
+# Remonte le réseau depuis le chantier pour trouver le départ le plus tardif possible.
 def recherche_arriere(Gp: nx.DiGraph, source: str, cible: str, echeance: float):
     u = {v: float("-inf") for v in Gp.nodes()}
     succ = {v: None for v in Gp.nodes()}
@@ -119,9 +113,7 @@ def recherche_arriere(Gp: nx.DiGraph, source: str, cible: str, echeance: float):
     return u[source], chemin
 
 
-# Deuxième méthode pour vérifier le résultat : recherche par dichotomie entre t_min
-# et l'échéance en appelant td_dijkstra à chaque étape, pour approcher l'heure de
-# départ maximale permettant encore d'arriver avant 08h30 (à tol minutes près).
+# Retrouve le départ le plus tardif par dichotomie pour contrôler le résultat.
 def dichotomie_depart_au_plus_tard(Gp: nx.DiGraph, source: str, cible: str,
                                   t_min: float, echeance: float, tol: float = 1e-5) -> float:
     lo, hi = t_min, echeance
@@ -137,9 +129,7 @@ def dichotomie_depart_au_plus_tard(Gp: nx.DiGraph, source: str, cible: str,
     return lo
 
 
-# Génère la figure 06 : trace la courbe continue heure d'arrivée = g(heure de départ),
-# la ligne d'échéance 08h30, la zone admissible en vert, les points testés toutes les
-# 15 min, le dernier départ valide de la grille (07h45) et le compromis recommandé (07h30).
+# Trace l'heure d'arrivée selon l'heure de départ avec la limite de 08h30.
 def tracer_fig06_q4(lignes: list[dict], Gp: nx.DiGraph, t0_star: float,
                     dernier_grille: dict, chemins_sortie: list[Path]):
     t_grid = [T_06H + i for i in range(0, 241)]
@@ -219,9 +209,7 @@ def tracer_fig06_q4(lignes: list[dict], Gp: nx.DiGraph, t0_star: float,
     plt.close()
 
 
-# Tests de validation de Q4 : vérifie qu'on a bien les 17 créneaux (06h00 à 10h00 par pas
-# de 15 min), que l'heure d'arrivée ne décroît jamais (FIFO), que la dichotomie et la
-# recherche arrière donnent le même seuil, et que le drapeau Respecte_08h30 est cohérent.
+# Vérifie que les résultats de la question 4 sont cohérents entre eux.
 def executer_tests_q4(lignes: list[dict], t0_dicho: float, t0_back: float):
     assert len(lignes) == 17
     assert all(lignes[i]["Arrivee_min"] <= lignes[i + 1]["Arrivee_min"] for i in range(len(lignes) - 1))
