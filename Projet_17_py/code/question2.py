@@ -4,7 +4,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-from Projet_17_py.code.donnees_communes import (
+from donnees_communes import (
     POS_RESEAU,
     T_06H,
     T_10H,

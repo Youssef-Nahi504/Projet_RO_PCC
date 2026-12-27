@@ -4,7 +4,7 @@ import networkx as nx
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 
-from Projet_17_py.code.donnees_communes import (
+from donnees_communes import (
     T_06H,
     T_10H,
     T_16H,
